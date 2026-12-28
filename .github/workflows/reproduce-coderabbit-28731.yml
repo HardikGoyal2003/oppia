@@ -1,0 +1,64 @@
+name: Reproduce the CodeRabbit verifier failure
+on:
+  push:
+    branches: [repro-coderabbit-28731]
+    paths: [.github/workflows/reproduce-coderabbit-28731.yml]
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+jobs:
+  verify:
+    name: Verify CodeRabbit approval for oppia/oppia#28731
+    if: github.repository == 'HardikGoyal2003/oppia'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    env:
+      # A push to this fork replays the upstream review event. These are
+      # the original repository and revisions from oppia/oppia#28731.
+      BASE_REPOSITORY: oppia/oppia
+      PR_NUMBER: '28731'
+      BASE_SHA: 2935f8b57546b14d21f3fcaf1883fba6c4ee78ea
+      HEAD_SHA: 198c042b5d8a6bdacde14359050e6fbfa41c5bd1
+    steps:
+      - name: Load the verifier from the base repository
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$BASE_REPOSITORY/contents/scripts/verify_coderabbit_approval.py?ref=$BASE_SHA" \
+            > "$RUNNER_TEMP/verify_coderabbit_approval.py"
+
+      - name: Check the downloaded script against the reviewed verifier
+        id: integrity
+        shell: bash
+        run: |
+          expected=acc1c61bcb7ea0c3b1670d30569064f194db7ae6a8f2a05c70fa5864e2b13361
+          echo "$expected  $RUNNER_TEMP/verify_coderabbit_approval.py" | sha256sum --check
+
+      - name: Verify the app check and current PR review on GitHub
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          GITHUB_REPOSITORY="$BASE_REPOSITORY" python3 -I "$RUNNER_TEMP/verify_coderabbit_approval.py"
+
+      - name: Summarize the replay
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### [oppia/oppia#28731](https://github.com/oppia/oppia/pull/28731)"
+            echo "This fork replays the verifier download and queries the upstream review and check run."
+            echo ""
+            echo "- Recorded base commit: \`$BASE_SHA\`"
+            echo "- Reviewed head commit: \`$HEAD_SHA\`"
+            echo "- Download: **${{ steps.download.outcome }}**"
+            echo "- Script checksum: **${{ steps.integrity.outcome }}**"
+            echo "- CodeRabbit approval and app check: **${{ steps.approval.outcome }}**"
+          } >> "$GITHUB_STEP_SUMMARY"
