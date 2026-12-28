@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$BASE_REPOSITORY/contents/scripts/verify_coderabbit_approval.py?ref=$BASE_SHA" \
+            "repos/$BASE_REPOSITORY/contents/scripts/verify_coderabbit_approval.py" \
             > "$RUNNER_TEMP/verify_coderabbit_approval.py"
 
       - name: Check the downloaded script against the reviewed verifier
